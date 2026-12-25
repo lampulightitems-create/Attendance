@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAMPU LIGHT ITEMS - Attendance Tracker</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lampu Attendance" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f1f5f9;
+      margin: 0;
+      padding-bottom: 72px;
+    }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; padding: 0 !important; }
+      .no-print { display: none !important; }
+      #printArea {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      @page { size: A4; margin: 12mm; }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <!-- Compact Sticky Top Header -->
+  <header class="no-print sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 py-2 shadow-lg">
+    <div class="max-w-lg mx-auto">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-black flex items-center justify-center text-xs shrink-0">LL</div>
+          <div class="truncate">
+            <h1 class="text-xs font-bold tracking-wide text-amber-400 leading-tight truncate">LAMPU LIGHT ITEMS</h1>
+            <p class="text-[10px] text-slate-400 leading-tight" id="cycleLabelHeader">Attendance Only</p>
+          </div>
+        </div>
+        <select id="globalMonthSelect" onchange="changeActiveCycle()" class="bg-slate-800 text-slate-100 text-[11px] font-semibold border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500"></select>
+      </div>
+      <!-- Inline Attendance Summary KPI Strip -->
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="bg-emerald-500/15 border border-emerald-500/30 rounded-lg py-1 px-1.5">
+          <div class="text-[9px] text-emerald-300/90 leading-none mb-0.5">Full Day</div>
+          <div class="text-xs font-extrabold text-emerald-400 leading-tight" id="kpiFull">0</div>
+        </div>
+        <div class="bg-amber-500/15 border border-amber-500/30 rounded-lg py-1 px-1.5">
+          <div class="text-[9px] text-amber-300/90 leading-none mb-0.5">Half Day</div>
+          <div class="text-xs font-extrabold text-amber-400 leading-tight" id="kpiHalf">0</div>
+        </div>
+        <div class="bg-rose-500/15 border border-rose-500/30 rounded-lg py-1 px-1.5">
+          <div class="text-[9px] text-rose-300/90 leading-none mb-0.5">Absent</div>
+          <div class="text-xs font-extrabold text-rose-400 leading-tight" id="kpiAbsent">0</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-lg mx-auto px-3 pt-3 pb-6">
+
+    <!-- TAB 1: MARK ATTENDANCE -->
+    <section id="tab-attendance" class="space-y-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-3 shadow">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-amber-400">පැමිණීම ලකුණු කරන්න</h2>
+          <span class="text-[10px] text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full" id="attTodayBadge">අද</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">දිනය (Date)</label>
+            <input type="date" id="attDate" onchange="renderAttendanceList()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">සේවකයා (Employee)</label>
+            <select id="attEmployee" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="markAttendance('full')" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold shadow transition">Full Day</button>
+          <button type="button" onclick="markAttendance('half')" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs font-bold shadow transition">Half Day</button>
+          <button type="button" onclick="markAttendance('absent')" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-xs font-bold shadow transition">Absent</button>
+        </div>
+      </div>
+
+      <!-- Daily List -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2 shadow">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-slate-200">තෝරාගත් දින පැමිණීම්</h3>
+          <span class="text-[10px] text-slate-400" id="selectedDateText"></span>
+        </div>
+        <div id="dailyAttendanceList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRINTABLE A4 ATTENDANCE SHEET (PDF) -->
+    <section id="tab-sheet" class="hidden space-y-3">
+      <div class="no-print bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2 shadow">
+        <div class="flex items-center justify-between gap-2">
+          <select id="sheetEmployeeSelect" onchange="renderAttendanceSheet()" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-100">
+            <option value="ALL">සියලුම සේවකයන් (All Staff Summary)</option>
+          </select>
+          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow shrink-0">Print / PDF</button>
+        </div>
+        <p class="text-[10px] text-slate-400">* Print / PDF click කර "Save as PDF" තෝරලා A4 sheet එක save කරගන්න.</p>
+      </div>
+
+      <!-- Printable Area -->
+      <div id="printArea" class="bg-white text-slate-900 rounded-2xl p-5 shadow-xl border border-slate-200">
+        <div class="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
+          <div>
+            <h2 class="text-xl font-black tracking-wide text-slate-900">LAMPU LIGHT ITEMS</h2>
+            <p class="text-xs text-slate-600">57/3, Gonagaldeniya, Waharaka | 0788 954 970</p>
+            <p class="text-xs font-bold text-slate-800 mt-1 uppercase">Attendance Sheet / පැමිණීමේ ලේඛනය</p>
+          </div>
+          <div class="text-right text-xs">
+            <div class="font-bold text-slate-900" id="shCycleText"></div>
+            <div class="text-slate-500 mt-0.5" id="shGeneratedDate"></div>
+          </div>
+        </div>
+
+        <div id="shEmployeeHeader" class="hidden grid grid-cols-2 gap-2 mb-3 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <div><span class="text-slate-500">නම:</span> <strong id="shEmpName"></strong></div>
+          <div><span class="text-slate-500">තනතුර:</span> <strong id="shEmpRole"></strong></div>
+        </div>
+
+        <table class="w-full text-xs border-collapse border border-slate-300 mb-4">
+          <thead id="shTableHead"></thead>
+          <tbody id="shTableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+
+        <div id="shTotalsBox" class="grid grid-cols-3 gap-2 text-center text-xs mb-6"></div>
+
+        <div class="mt-8 pt-4 grid grid-cols-2 gap-8 text-center text-xs text-slate-600">
+          <div class="border-t border-slate-400 pt-1.5">ආයතන ප්‍රධානී අත්සන</div>
+          <div class="border-t border-slate-400 pt-1.5">සේවකයාගේ / භාරකරු අත්සන</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STAFF & BACKUP -->
+    <section id="tab-staff" class="hidden space-y-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5 shadow">
+        <h2 class="text-sm font-bold text-amber-400" id="empFormTitle">සේවකයෙකු ලියාපදිංචි කරන්න</h2>
+        <input type="hidden" id="editEmpId" />
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="empName" placeholder="නම (Name)" class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-100" />
+          <input type="text" id="empRole" placeholder="තනතුර (Role)" class="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-100" />
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="saveEmployee()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow">Save කරන්න</button>
+          <button type="button" onclick="resetEmpForm()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Clear</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2 shadow">
+        <h3 class="text-xs font-bold text-slate-200">ලියාපදිංචි සේවකයන්</h3>
+        <div id="staffList" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2 shadow">
+        <h3 class="text-xs font-bold text-slate-200">Data Backup & Restore (JSON)</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportBackup()" class="py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Download Backup</button>
+          <label class="py-2 rounded-xl bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-bold text-center cursor-pointer">
+            Restore Backup
+            <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fixed Bottom Navigation Bar -->
+  <nav class="no-print fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800">
+    <div class="max-w-lg mx-auto grid grid-cols-3 text-[11px] font-semibold">
+      <button onclick="switchTab('attendance')" id="nav-attendance" class="py-2.5 flex flex-col items-center gap-0.5 text-amber-400">
+        <span>📅</span><span>පැමිණීම</span>
+      </button>
+      <button onclick="switchTab('sheet')" id="nav-sheet" class="py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+        <span>🖨️</span><span>PDF Sheet</span>
+      </button>
+      <button onclick="switchTab('staff')" id="nav-staff" class="py-2.5 flex flex-col items-center gap-0.5 text-slate-400">
+        <span>👥</span><span>සේවකයන්</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'lampu_light_attendance_only_v1';
+    let state = {
+      employees: [
+        { id: 'emp_1', name: 'Anjana', role: 'Technician' },
+        { id: 'emp_2', name: 'Niduk', role: 'Technician' },
+        { id: 'emp_3', name: 'Nawam', role: 'Sales Assistant' }
+      ],
+      attendance: {} // { 'YYYY-MM-DD': { empId: 'full' | 'half' | 'absent' } }
+    };
+
+    let activeCycleKey = ''; // YYYY-MM (ending on 25th)
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.employees)) state = parsed;
+        } else {
+          saveState();
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getTodayStr() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function getCycleForDate(dateStr) {
+      const [y, m, day] = dateStr.split('-').map(Number);
+      let cy = y, cm = m;
+      if (day >= 26) {
+        cm += 1;
+        if (cm > 12) { cm = 1; cy += 1; }
+      }
+      return `${cy}-${String(cm).padStart(2, '0')}`;
+    }
+
+    function getCycleDateRange(cycleKey) {
+      const [y, m] = cycleKey.split('-').map(Number);
+      let startY = y, startM = m - 1;
+      if (startM < 1) { startM = 12; startY -= 1; }
+      return {
+        start: `${startY}-${String(startM).padStart(2, '0')}-26`,
+        end: `${y}-${String(m).padStart(2, '0')}-25`
+      };
+    }
+
+    function isDateInCycle(dateStr, cycleKey) {
+      const { start, end } = getCycleDateRange(cycleKey);
+      return dateStr >= start && dateStr <= end;
+    }
+
+    function initMonthSelector() {
+      const sel = document.getElementById('globalMonthSelect');
+      sel.innerHTML = '';
+      const todayCycle = getCycleForDate(getTodayStr());
+      const [ty, tm] = todayCycle.split('-').map(Number);
+      for (let offset = -6; offset <= 2; offset++) {
+        const d = new Date(ty, tm - 1 + offset, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = key;
+        if (key === todayCycle) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      activeCycleKey = todayCycle;
+      updateCycleHeader();
+    }
+
+    function updateCycleHeader() {
+      const { start, end } = getCycleDateRange(activeCycleKey);
+      document.getElementById('cycleLabelHeader').textContent = `${start} → ${end}`;
+    }
+
+    function changeActiveCycle() {
+      activeCycleKey = document.getElementById('globalMonthSelect').value;
+      updateCycleHeader();
+      refreshAll();
+    }
+
+    function populateEmployeeDropdowns() {
+      const attSel = document.getElementById('attEmployee');
+      const prevAtt = attSel.value;
+      attSel.innerHTML = '';
+      state.employees.forEach(emp => {
+        const opt = document.createElement('option');
+        opt.value = emp.id;
+        opt.textContent = emp.name;
+        attSel.appendChild(opt);
+      });
+      if (prevAtt && state.employees.some(e => e.id === prevAtt)) attSel.value = prevAtt;
+
+      const sheetSel = document.getElementById('sheetEmployeeSelect');
+      const prevSheet = sheetSel.value;
+      sheetSel.innerHTML = '<option value="ALL">සියලුම සේවකයන් (All Staff Summary)</option>';
+      state.employees.forEach(emp => {
+        const opt = document.createElement('option');
+        opt.value = emp.id;
+        opt.textContent = emp.name;
+        sheetSel.appendChild(opt);
+      });
+      if (prevSheet && (prevSheet === 'ALL' || state.employees.some(e => e.id === prevSheet))) {
+        sheetSel.value = prevSheet;
+      }
+    }
+
+    function getCountsForEmployee(empId, cycleKey) {
+      let full = 0, half = 0, absent = 0;
+      const records = [];
+      Object.keys(state.attendance).sort().forEach(dateStr => {
+        if (!isDateInCycle(dateStr, cycleKey)) return;
+        const st = state.attendance[dateStr]?.[empId];
+        if (!st) return;
+        if (st === 'full') full++;
+        else if (st === 'half') half++;
+        else if (st === 'absent') absent++;
+        records.push({ date: dateStr, status: st });
+      });
+      return { full, half, absent, records };
+    }
+
+    function updateKPIs() {
+      let totalFull = 0, totalHalf = 0, totalAbsent = 0;
+      state.employees.forEach(emp => {
+        const c = getCountsForEmployee(emp.id, activeCycleKey);
+        totalFull += c.full;
+        totalHalf += c.half;
+        totalAbsent += c.absent;
+      });
+      document.getElementById('kpiFull').textContent = totalFull;
+      document.getElementById('kpiHalf').textContent = totalHalf;
+      document.getElementById('kpiAbsent').textContent = totalAbsent;
+    }
+
+    function markAttendance(status) {
+      const dateStr = document.getElementById('attDate').value;
+      const empId = document.getElementById('attEmployee').value;
+      if (!dateStr || !empId) return;
+      if (!state.attendance[dateStr]) state.attendance[dateStr] = {};
+      state.attendance[dateStr][empId] = status;
+      saveState();
+      refreshAll();
+    }
+
+    function quickToggleAtt(dateStr, empId, status) {
+      if (!state.attendance[dateStr]) state.attendance[dateStr] = {};
+      state.attendance[dateStr][empId] = status;
+      saveState();
+      refreshAll();
+    }
+
+    function renderAttendanceList() {
+      const dateStr = document.getElementById('attDate').value;
+      document.getElementById('selectedDateText').textContent = dateStr;
+      document.getElementById('attTodayBadge').textContent = dateStr === getTodayStr() ? 'අද' : dateStr;
+      const container = document.getElementById('dailyAttendanceList');
+      container.innerHTML = '';
+
+      state.employees.forEach(emp => {
+        const st = state.attendance[dateStr]?.[emp.id] || 'unmarked';
+        const badgeClass =
+          st === 'full' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+          st === 'half' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+          st === 'absent' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
+          'bg-slate-800 text-slate-400 border-slate-700';
+        const label =
+          st === 'full' ? 'Full Day' :
+          st === 'half' ? 'Half Day' :
+          st === 'absent' ? 'Absent' : 'Not Marked';
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-800/70 border border-slate-700/70 rounded-xl px-3 py-2';
+        row.innerHTML = `
+          <div>
+            <div class="text-xs font-bold text-slate-100">${emp.name}</div>
+            <div class="text-[10px] text-slate-400">${emp.role || ''}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">${label}</span>
+            <button onclick="quickToggleAtt('${dateStr}','${emp.id}','full')" class="w-6 h-6 rounded-lg bg-emerald-600/80 text-white text-[10px] font-bold">F</button>
+            <button onclick="quickToggleAtt('${dateStr}','${emp.id}','half')" class="w-6 h-6 rounded-lg bg-amber-500/80 text-slate-950 text-[10px] font-bold">H</button>
+            <button onclick="quickToggleAtt('${dateStr}','${emp.id}','absent')" class="w-6 h-6 rounded-lg bg-rose-600/80 text-white text-[10px] font-bold">A</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderAttendanceSheet() {
+      const { start, end } = getCycleDateRange(activeCycleKey);
+      document.getElementById('shCycleText').textContent = `${start} සිට ${end}`;
+      document.getElementById('shGeneratedDate').textContent = `Print: ${getTodayStr()}`;
+
+      const selected = document.getElementById('sheetEmployeeSelect').value;
+      const empHeader = document.getElementById('shEmployeeHeader');
+      const thead = document.getElementById('shTableHead');
+      const tbody = document.getElementById('shTableBody');
+      const totalsBox = document.getElementById('shTotalsBox');
+
+      if (selected === 'ALL') {
+        empHeader.classList.add('hidden');
+        thead.innerHTML = `
+          <tr class="bg-slate-900 text-white">
+            <th class="text-left p-2 border border-slate-300">සේවකයා</th>
+            <th class="text-center p-2 border border-slate-300">Full Day</th>
+            <th class="text-center p-2 border border-slate-300">Half Day</th>
+            <th class="text-center p-2 border border-slate-300">Absent</th>
+            <th class="text-center p-2 border border-slate-300">Total Marked</th>
+          </tr>
+        `;
+        let gFull = 0, gHalf = 0, gAbsent = 0;
+        tbody.innerHTML = state.employees.map(emp => {
+          const c = getCountsForEmployee(emp.id, activeCycleKey);
+          gFull += c.full; gHalf += c.half; gAbsent += c.absent;
+          return `
+            <tr>
+              <td class="p-2 border border-slate-300 font-semibold">${emp.name} <span class="text-[10px] text-slate-500 font-normal">${emp.role ? '('+emp.role+')' : ''}</span></td>
+              <td class="p-2 border border-slate-300 text-center font-bold text-emerald-700">${c.full}</td>
+              <td class="p-2 border border-slate-300 text-center font-bold text-amber-700">${c.half}</td>
+              <td class="p-2 border border-slate-300 text-center font-bold text-rose-700">${c.absent}</td>
+              <td class="p-2 border border-slate-300 text-center font-bold">${c.full + c.half + c.absent}</td>
+            </tr>
+          `;
+        }).join('');
+        totalsBox.innerHTML = `
+          <div class="border border-emerald-300 bg-emerald-50 rounded-lg p-2"><div class="text-[10px] text-emerald-800">Total Full Days</div><div class="text-base font-black text-emerald-700">${gFull}</div></div>
+          <div class="border border-amber-300 bg-amber-50 rounded-lg p-2"><div class="text-[10px] text-amber-800">Total Half Days</div><div class="text-base font-black text-amber-700">${gHalf}</div></div>
+          <div class="border border-rose-300 bg-rose-50 rounded-lg p-2"><div class="text-[10px] text-rose-800">Total Absent</div><div class="text-base font-black text-rose-700">${gAbsent}</div></div>
+        `;
+      } else {
+        const emp = state.employees.find(e => e.id === selected);
+        if (!emp) return;
+        const c = getCountsForEmployee(emp.id, activeCycleKey);
+        empHeader.classList.remove('hidden');
+        document.getElementById('shEmpName').textContent = emp.name;
+        document.getElementById('shEmpRole').textContent = emp.role || '-';
+
+        thead.innerHTML = `
+          <tr class="bg-slate-900 text-white">
+            <th class="text-left p-2 border border-slate-300">දිනය (Date)</th>
+            <th class="text-center p-2 border border-slate-300">තත්ත්වය (Status)</th>
+          </tr>
+        `;
+        if (c.records.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="2" class="p-4 text-center text-slate-500">මෙම කාල සීමාව තුළ පැමිණීම් ලකුණු කර නොමැත.</td></tr>';
+        } else {
+          tbody.innerHTML = c.records.map(r => {
+            const label = r.status === 'full' ? 'Full Day' : r.status === 'half' ? 'Half Day' : 'Absent';
+            const cls = r.status === 'full' ? 'text-emerald-700 font-bold' : r.status === 'half' ? 'text-amber-700 font-bold' : 'text-rose-700 font-bold';
+            return `
+              <tr>
+                <td class="p-2 border border-slate-300">${r.date}</td>
+                <td class="p-2 border border-slate-300 text-center ${cls}">${label}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+        totalsBox.innerHTML = `
+          <div class="border border-emerald-300 bg-emerald-50 rounded-lg p-2"><div class="text-[10px] text-emerald-800">Full Day</div><div class="text-base font-black text-emerald-700">${c.full}</div></div>
+          <div class="border border-amber-300 bg-amber-50 rounded-lg p-2"><div class="text-[10px] text-amber-800">Half Day</div><div class="text-base font-black text-amber-700">${c.half}</div></div>
+          <div class="border border-rose-300 bg-rose-50 rounded-lg p-2"><div class="text-[10px] text-rose-800">Absent</div><div class="text-base font-black text-rose-700">${c.absent}</div></div>
+        `;
+      }
+    }
+
+    function saveEmployee() {
+      const id = document.getElementById('editEmpId').value;
+      const name = document.getElementById('empName').value.trim();
+      const role = document.getElementById('empRole').value.trim();
+      if (!name) return;
+      if (id) {
+        const idx = state.employees.findIndex(e => e.id === id);
+        if (idx >= 0) state.employees[idx] = { id, name, role };
+      } else {
+        state.employees.push({ id: 'emp_' + Date.now(), name, role });
+      }
+      resetEmpForm();
+      saveState();
+      populateEmployeeDropdowns();
+      refreshAll();
+    }
+
+    function editEmployee(id) {
+      const emp = state.employees.find(e => e.id === id);
+      if (!emp) return;
+      document.getElementById('editEmpId').value = emp.id;
+      document.getElementById('empName').value = emp.name;
+      document.getElementById('empRole').value = emp.role || '';
+      document.getElementById('empFormTitle').textContent = 'සේවක විස්තර Edit කරන්න';
+    }
+
+    function deleteEmployee(id) {
+      if (!confirm('මෙම සේවකයා ඉවත් කරන්නද?')) return;
+      state.employees = state.employees.filter(e => e.id !== id);
+      saveState();
+      populateEmployeeDropdowns();
+      refreshAll();
+    }
+
+    function resetEmpForm() {
+      document.getElementById('editEmpId').value = '';
+      document.getElementById('empName').value = '';
+      document.getElementById('empRole').value = '';
+      document.getElementById('empFormTitle').textContent = 'සේවකයෙකු ලියාපදිංචි කරන්න';
+    }
+
+    function renderStaffList() {
+      const list = document.getElementById('staffList');
+      list.innerHTML = '';
+      state.employees.forEach(emp => {
+        const el = document.createElement('div');
+        el.className = 'flex items-center justify-between bg-slate-800/70 border border-slate-700/70 rounded-xl px-3 py-2';
+        el.innerHTML = `
+          <div>
+            <div class="text-xs font-bold text-slate-100">${emp.name}</div>
+            <div class="text-[10px] text-slate-400">${emp.role || ''}</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="editEmployee('${emp.id}')" class="px-2 py-1 rounded-lg bg-slate-700 text-sky-300 text-[10px] font-bold">Edit</button>
+            <button onclick="deleteEmployee('${emp.id}')" class="px-2 py-1 rounded-lg bg-rose-600/20 text-rose-400 text-[10px] font-bold">Del</button>
+          </div>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lampu-light-attendance-backup-${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.employees)) {
+            state = parsed;
+            saveState();
+            populateEmployeeDropdowns();
+            refreshAll();
+            alert('Backup successfully restored!');
+          }
+        } catch (err) { alert('Invalid JSON file.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function switchTab(tab) {
+      ['attendance', 'sheet', 'staff'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById('nav-' + t);
+        nav.classList.toggle('text-amber-400', t === tab);
+        nav.classList.toggle('text-slate-400', t !== tab);
+      });
+      if (tab === 'sheet') renderAttendanceSheet();
+    }
+
+    function refreshAll() {
+      updateKPIs();
+      renderAttendanceList();
+      renderAttendanceSheet();
+      renderStaffList();
+    }
+
+    // Init
+    loadState();
+    initMonthSelector();
+    document.getElementById('attDate').value = getTodayStr();
+    populateEmployeeDropdowns();
+    refreshAll();
+  </script>
+</body>
+</html>
